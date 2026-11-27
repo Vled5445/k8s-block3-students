@@ -1,0 +1,27 @@
+# ============================================================
+# Шаблон к заданию 11. Под с QoS-классом Burstable
+# ------------------------------------------------------------
+# Burstable: requests заданы, но меньше limits.
+# ============================================================
+
+apiVersion: v1
+kind: Pod
+
+metadata:
+  name: qos-burstable
+  namespace: demo
+
+spec:
+  containers:
+    - name: calc-app
+      image: calc-app:v3
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 5000
+      resources:
+        requests:
+          cpu: <ВПИШИТЕ>        # "100m"
+          memory: <ВПИШИТЕ>     # "64Mi"
+        limits:
+          cpu: <ВПИШИТЕ>        # больше requests: "500m"
+          memory: <ВПИШИТЕ>     # больше requests: "128Mi"

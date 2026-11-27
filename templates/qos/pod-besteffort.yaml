@@ -1,0 +1,22 @@
+# ============================================================
+# Шаблон к заданию 11. Под с QoS-классом BestEffort
+# ------------------------------------------------------------
+# BestEffort: ни requests, ни limits не заданы.
+# Первый кандидат на выселение при нехватке ресурсов на узле.
+# ============================================================
+
+apiVersion: v1
+kind: Pod
+
+metadata:
+  name: qos-besteffort
+  namespace: demo
+
+spec:
+  containers:
+    - name: calc-app
+      image: calc-app:v3
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 5000
+      # resources отсутствуют — это и есть BestEffort

@@ -1,0 +1,41 @@
+# ============================================================
+# Шаблон к заданию 1. Deployment v3 — без проб (базовый вариант)
+# ------------------------------------------------------------
+# Минимальный Deployment: self-healing есть (restartPolicy),
+# проб нет — кластер не знает, живо ли приложение на самом деле.
+# ============================================================
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: calc-app
+  namespace: <ВПИШИТЕ namespace>        # demo
+
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: calc-app
+  template:
+    metadata:
+      labels:
+        app: calc-app
+    spec:
+      containers:
+        - name: calc-app
+          image: <ВПИШИТЕ образ>        # calc-app:v3
+          imagePullPolicy: Never        # локальный образ
+          ports:
+            - containerPort: <ВПИШИТЕ порт>   # 5000
+          env:
+            - name: APP_VERSION
+              value: "1"
+
+# ------------------------------------------------------------
+# После заполнения:
+#   kubectl apply -f deployment-v3.yaml
+#   kubectl rollout status deployment/calc-app -n demo
+#   kubectl port-forward deployment/calc-app 5000:5000 -n demo &
+#   curl http://localhost:5000/config
+# ------------------------------------------------------------

@@ -1,0 +1,52 @@
+# Инцидент, часть 2 из 2. Deployment.
+# В этом файле ТРИ независимые поломки. Не читайте файл до того,
+# как продиагностируете симптомы через kubectl!
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: calc-app
+  namespace: demo
+
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: calc-app
+  template:
+    metadata:
+      labels:
+        app: calc-app
+    spec:
+      containers:
+        - name: calc-app
+          image: calc-app:v3
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5000
+          env:
+            - name: APP_VERSION
+              value: "1"
+
+          resources:
+            requests:
+              cpu: "1500m"
+              memory: "64Mi"
+            limits:
+              cpu: "2"
+              memory: "128Mi"
+
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            periodSeconds: 5
+
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 5000
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3

@@ -1,0 +1,16 @@
+# Инцидент, часть 1 из 2. Service (этот манифест исправен).
+
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: calc-service
+  namespace: demo
+
+spec:
+  type: ClusterIP
+  selector:
+    app: calc-app
+  ports:
+    - port: 80
+      targetPort: 5000

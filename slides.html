@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Kubernetes. Блок 3 — Надёжность и ресурсы</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1e1e2e; color: #e6e6f0;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .slide {
+    display: none; height: 100vh; padding: 4vh 6vw;
+    flex-direction: column; justify-content: center;
+  }
+  .slide.active { display: flex; }
+  h1 { font-size: 2.9rem; color: #89b4fa; margin-bottom: 1.6rem; }
+  h2 { font-size: 1.85rem; color: #89b4fa; margin-bottom: 1.1rem; }
+  p, li { font-size: 1.22rem; line-height: 1.48; }
+  ul { padding-left: 2rem; margin: 0.6rem 0; }
+  li { margin-bottom: 0.35rem; }
+  code, .code {
+    font-family: "SF Mono", Menlo, monospace;
+    background: #313244; color: #a6e3a1;
+    padding: 0.1em 0.4em; border-radius: 6px; font-size: 0.85em;
+  }
+  pre {
+    font-family: "SF Mono", Menlo, monospace;
+    background: #11111b; color: #a6e3a1; font-size: 0.98rem;
+    padding: 0.9rem 1.2rem; border-radius: 10px; margin: 0.7rem 0;
+    overflow-x: auto; line-height: 1.4;
+  }
+  pre .c { color: #6c7086; }
+  pre .k { color: #cba6f7; }
+  .hl { color: #f9e2af; font-weight: 600; }
+  .bad { color: #f38ba8; }
+  .ok { color: #a6e3a1; }
+  .note { color: #a6adc8; font-size: 1rem; margin-top: 0.9rem; }
+  table { border-collapse: collapse; margin: 0.7rem 0; }
+  th, td { border: 1px solid #45475a; padding: 0.4rem 0.9rem; font-size: 1rem; text-align: left; }
+  th { background: #313244; color: #89b4fa; }
+
+  /* ----- схемы ----- */
+  .flow { display: flex; align-items: center; gap: 0.6rem; margin: 0.9rem 0; flex-wrap: wrap; }
+  .box {
+    background: #313244; border: 2px solid #89b4fa; border-radius: 10px;
+    padding: 0.6rem 1rem; font-size: 1.02rem; text-align: center; line-height: 1.3;
+  }
+  .box small { font-size: 0.82rem; color: #a6adc8; }
+  .box.green { border-color: #a6e3a1; }
+  .box.yellow { border-color: #f9e2af; }
+  .box.red { border-color: #f38ba8; }
+  .box.purple { border-color: #cba6f7; }
+  .arrow { color: #89b4fa; font-size: 1.5rem; }
+  .cluster {
+    border: 2px dashed #585b70; border-radius: 14px;
+    padding: 0.8rem 1.2rem; margin: 0.7rem 0; position: relative;
+  }
+  .cluster::before {
+    content: "кластер"; position: absolute; top: -0.8rem; left: 1rem;
+    background: #1e1e2e; padding: 0 0.5rem; color: #a6adc8; font-size: 0.9rem;
+  }
+  #counter { position: fixed; bottom: 2vh; right: 3vw; color: #6c7086; font-size: 1rem; }
+  #hint { position: fixed; bottom: 2vh; left: 3vw; color: #45475a; font-size: 0.95rem; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <h1>Kubernetes. Блок 3</h1>
+  <p>Надёжность и ресурсы: пробы, requests/limits, стратегии обновления, HPA</p>
+  <p class="note">Предусловие: блоки 1–2 (Deployment, Service, ConfigMap, Ingress)</p>
+</section>
+
+<section class="slide">
+  <h2>Мост из блоков 1–2</h2>
+  <p>Что уже умеем:</p>
+  <div class="flow">
+    <div class="box">Deployment<br><small>сколько копий</small></div><span class="arrow">→</span>
+    <div class="box">Service / Ingress<br><small>доступ</small></div><span class="arrow">→</span>
+    <div class="box">ConfigMap / Secret<br><small>настройки снаружи</small></div>
+  </div>
+  <p>Чего не хватает для боя:</p>
+  <ul>
+    <li>кластер не замечает, что приложение <span class="bad">зависло</span> — процесс-то жив</li>
+    <li>обновление версии — каждый раз момент страха: будет простой?</li>
+    <li>один под может съесть <span class="bad">все ресурсы</span> узла</li>
+    <li>replicas заданы руками, а нагрузка — волнами</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Проблема: self-healing слеп</h2>
+  <pre><span class="c"># Симптом из жизни</span>
+$ kubectl get pods
+NAME        READY   STATUS    RESTARTS   AGE
+calc-app    1/1     Running   0          2h        <span class="c"># "всё хорошо"</span>
+
+$ curl --max-time 5 http://calc-app/health
+curl: (28) Operation timed out                          <span class="c"># приложение мертво</span></pre>
+  <p>Kubernetes по умолчанию знает одно: <span class="hl">жив ли процесс</span>.
+  Зависший, перегруженный, недонастроенный процесс — жив.</p>
+  <p class="note">Нужна проверка приложения, а не процесса → пробы (probes).</p>
+</section>
+
+<section class="slide">
+  <h2>Три пробы — три вопроса</h2>
+  <table>
+    <tr><th>Проба</th><th>Вопрос</th><th>Если провалилась</th></tr>
+    <tr><td><span class="hl">liveness</span></td><td>«Жив ли ты вообще?»</td><td>kubelet <span class="bad">перезапускает контейнер</span></td></tr>
+    <tr><td><span class="hl">readiness</span></td><td>«Готов ли к трафику?»</td><td>под <span class="bad">убирается из endpoints</span> Service</td></tr>
+    <tr><td><span class="hl">startup</span></td><td>«Достартовал ли?»</td><td>остальные пробы <span class="bad">ждут</span></td></tr>
+  </table>
+  <p class="note">Разница реакций — ключ: liveness лечит перезапуском, readiness только отводит трафик.</p>
+</section>
+
+<section class="slide">
+  <h2>Как проба проверяет</h2>
+  <pre><span class="k">livenessProbe:</span>
+  <span class="k">httpGet:</span>            <span class="c"># GET на путь/порт; 200–399 = успех</span>
+    path: /health
+    port: 5000
+  initialDelaySeconds: 3   <span class="c"># пауза перед первой проверкой</span>
+  periodSeconds: 5         <span class="c"># как часто проверять</span>
+  timeoutSeconds: 2        <span class="c"># сколько ждать ответ</span>
+  failureThreshold: 3      <span class="c"># сколько подряд неудач = провал</span></pre>
+  <ul>
+    <li><code>httpGet</code> — самый частый для веба</li>
+    <li><code>tcpSocket</code> — порт открыт = жив (БД, очереди)</li>
+    <li><code>exec</code> — команда внутри контейнера, код 0 = успех</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Liveness: кто кого перезапускает</h2>
+  <div class="cluster">
+    <div class="flow">
+      <div class="box purple">kubelet<br><small>на узле</small></div><span class="arrow">→</span>
+      <div class="box">GET /health<br><small>каждые 5 сек</small></div><span class="arrow">→</span>
+      <div class="box red">3 подряд провала<br><small>timeout / 5xx</small></div><span class="arrow">→</span>
+      <div class="box yellow">docker restart<br><small>тот же под, новый контейнер</small></div>
+    </div>
+  </div>
+  <ul>
+    <li>перезапускает <span class="hl">kubelet</span>, а не Deployment — имя и IP пода сохраняются</li>
+    <li>проверяйте <span class="hl">самое дешёвое</span>: «процесс отвечает», без зависимостей</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Ловушка liveness</h2>
+  <pre><span class="c"># проба на несуществующий путь</span>
+<span class="k">httpGet:</span> { path: /healthz, port: 5000 }   <span class="c"># приложение имеет только /health</span></pre>
+  <div class="flow">
+    <div class="box red">404 → провал</div><span class="arrow">→</span>
+    <div class="box yellow">перезапуск</div><span class="arrow">→</span>
+    <div class="box red">снова 404</div><span class="arrow">→</span>
+    <div class="box red">CrashLoopBackOff</div>
+  </div>
+  <p>Неправильная liveness <span class="bad">хуже её отсутствия</span>: без неё под хотя бы работает.</p>
+  <p class="note">Вторая ловушка — слишком нервные тайминги: failureThreshold 1, periodSeconds 1.</p>
+</section>
+
+<section class="slide">
+  <h2>Readiness: кто получает трафик</h2>
+  <div class="cluster">
+    <div class="flow">
+      <div class="box">Service</div><span class="arrow">→</span>
+      <div class="box green">endpoints<br><small>только Ready-поды</small></div>
+    </div>
+    <div class="flow">
+      <div class="box green">под 1<br><small>Ready ✓</small></div>
+      <div class="box red">под 2<br><small>ready: 503 → вне endpoints</small></div>
+    </div>
+  </div>
+  <ul>
+    <li>под <span class="hl">не перезапускается</span> — просто не получает трафик</li>
+    <li>«не готов» часто временно: прогрев кэша, миграции, потеряна БД</li>
+    <li>readiness может проверять зависимости; liveness — <span class="bad">нет</span> (лавина рестартов)</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Liveness vs Readiness</h2>
+  <table>
+    <tr><th></th><th>liveness</th><th>readiness</th></tr>
+    <tr><td>Вопрос</td><td>жив?</td><td>готов?</td></tr>
+    <tr><td>Реакция</td><td>перезапуск контейнера</td><td>исключение из endpoints</td></tr>
+    <tr><td>Зависимости (БД)</td><td><span class="bad">не проверять</span></td><td><span class="ok">можно</span></td></tr>
+    <tr><td>Типичный сбой</td><td>deadlock, зависание</td><td>прогрев, нет БД</td></tr>
+  </table>
+  <p class="note">Оба эндпоинта в нашем приложении: <code>/health</code> и <code>/ready</code>.</p>
+</section>
+
+<section class="slide">
+  <h2>Startup probe: время достартовать</h2>
+  <p>Медленный старт (Java, прогрев) + обычная liveness:</p>
+  <div class="flow">
+    <div class="box yellow">старт 60 сек</div><span class="arrow">→</span>
+    <div class="box red">liveness убила на 15-й</div><span class="arrow">→</span>
+    <div class="box red">перезапуск</div><span class="arrow">→</span>
+    <div class="box red">по кругу</div>
+  </div>
+  <p>Решение — startupProbe, терпеливая и медленная:</p>
+  <pre><span class="k">startupProbe:</span>
+  <span class="k">httpGet:</span> { path: /health, port: 5000 }
+  periodSeconds: 5
+  failureThreshold: 30     <span class="c"># до 150 секунд на старт</span></pre>
+  <p class="note">Пока startup не прошла — liveness и readiness молчат. После — liveness быстрая.</p>
+</section>
+
+<section class="slide">
+  <h2>Практика 1: пробы</h2>
+  <ul>
+    <li>01–02 — self-healing: крах лечится, зависание — нет</li>
+    <li>03 — liveness лечит зависание</li>
+    <li>04 — ловушка: вечные рестарты</li>
+    <li>05 — readiness управляет endpoints</li>
+    <li>06 — обновление без простоя</li>
+    <li>07 — startupProbe для медленного старта</li>
+  </ul>
+  <p class="note">Задания в tasks/, теория в theory/01-probes.md</p>
+</section>
+
+<section class="slide">
+  <h2>Проблема: ресурсы без брони</h2>
+  <div class="cluster">
+    <div class="flow">
+      <div class="box red">прожорливый под<br><small>съел 90% памяти</small></div>
+      <div class="box yellow">соседний под<br><small>тормозит</small></div>
+      <div class="box yellow">соседний под<br><small>выселён</small></div>
+    </div>
+  </div>
+  <ul>
+    <li>планировщик ставит поды вслепую — не знает, сколько им нужно</li>
+    <li>один под может уронить весь узел</li>
+  </ul>
+  <p class="note">Решение: честно описать потребности каждого контейнера.</p>
+</section>
+
+<section class="slide">
+  <h2>Requests и limits</h2>
+  <pre><span class="k">resources:</span>
+  <span class="k">requests:</span>           <span class="c"># бронь: гарантированно нужно</span>
+    cpu: "100m"        <span class="c"># 0.1 ядра</span>
+    memory: "64Mi"
+  <span class="k">limits:</span>             <span class="c"># потолок: больше не дадут</span>
+    cpu: "500m"
+    memory: "128Mi"</pre>
+  <ul>
+    <li><span class="hl">requests</span> — для планировщика: под встанет только туда, где столько свободно</li>
+    <li><span class="hl">limits</span> — для рантайма: превысил → наказание</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Наказание: память ≠ CPU</h2>
+  <table>
+    <tr><th>Ресурс</th><th>Превысил limit</th><th>Почему</th></tr>
+    <tr><td>memory</td><td><span class="bad">OOMKilled</span> — контейнер убит (exit 137)</td><td>память нельзя «замедлить»</td></tr>
+    <tr><td>cpu</td><td><span class="hl">throttling</span> — работает медленнее</td><td>CPU можно просто меньше давать</td></tr>
+  </table>
+  <ul>
+    <li>маленький memory limit → убийства на пике</li>
+    <li>маленький cpu limit → тайные тормоза без единого рестарта</li>
+  </ul>
+  <p class="note">В заданиях 9–10 вы увидите оба случая руками.</p>
+</section>
+
+<section class="slide">
+  <h2>QoS-классы: кого выселят первым</h2>
+  <table>
+    <tr><th>Класс</th><th>Условие</th><th>При нехватке на узле</th></tr>
+    <tr><td><span class="ok">Guaranteed</span></td><td>requests == limits</td><td>выселяют последними</td></tr>
+    <tr><td><span class="hl">Burstable</span></td><td>requests &lt; limits</td><td>середина очереди</td></tr>
+    <tr><td><span class="bad">BestEffort</span></td><td>ничего не задано</td><td>первые на выселение</td></tr>
+  </table>
+  <pre>$ kubectl describe pod ... | grep QoS
+QoS Class: Burstable</pre>
+  <p class="note">БД → Guaranteed, веб → Burstable, разовый батч → BestEffort.</p>
+</section>
+
+<section class="slide">
+  <h2>Практика 2: ресурсы</h2>
+  <ul>
+    <li>08 — requests/limits, бронь на узле</li>
+    <li>09 — OOMKilled своими руками</li>
+    <li>10 — CPU throttling: замеряем разницу</li>
+    <li>11 — три пода, три QoS-класса</li>
+  </ul>
+  <p class="note">Задания в tasks/, теория в theory/02-resources.md</p>
+</section>
+
+<section class="slide">
+  <h2>RollingUpdate без простоя</h2>
+  <pre><span class="k">strategy:</span>
+  <span class="k">type:</span> RollingUpdate
+  <span class="k">rollingUpdate:</span>
+    maxSurge: 1        <span class="c"># на время выкатки можно +1 под сверху</span>
+    maxUnavailable: 0  <span class="c"># неготовых — ни одного</span></pre>
+  <div class="flow">
+    <div class="box">3 старых<br><small>Ready</small></div><span class="arrow">→</span>
+    <div class="box green">+1 новый<br><small>surge</small></div><span class="arrow">→</span>
+    <div class="box green">новый Ready<br><small>readiness ✓</small></div><span class="arrow">→</span>
+    <div class="box">−1 старый</div><span class="arrow">→</span>
+    <div class="box green">по кругу</div>
+  </div>
+  <p class="note">Работает только с readinessProbe: без неё «готов» = «процесс запущен».</p>
+</section>
+
+<section class="slide">
+  <h2>Recreate и rollback</h2>
+  <p><span class="hl">Recreate</span>: сначала убить все старые, потом поднять новые.
+  Простой гарантирован — но нужен, когда две версии несовместимы
+  (схема БД, общий файл).</p>
+  <pre>$ kubectl rollout history deployment/calc-app -n demo
+$ kubectl rollout undo deployment/calc-app -n demo          <span class="c"># на ревизию назад</span>
+$ kubectl rollout status deployment/calc-app -n demo        <span class="c"># следить</span></pre>
+  <p class="note">Deployment хранит историю ревизий — плохой релиз откатывается секундами.</p>
+</section>
+
+<section class="slide">
+  <h2>HPA: масштабирование по нагрузке</h2>
+  <p>HorizontalPodAutoscaler каждые ~15 секунд пересчитывает replicas:</p>
+  <pre>desiredReplicas = ceil( replicas × currentMetric / targetMetric )</pre>
+  <pre><span class="k">metrics:</span>
+  - <span class="k">type:</span> Resource
+    <span class="k">resource:</span>
+      <span class="k">name:</span> cpu
+      <span class="k">target:</span> { <span class="k">type:</span> Utilization, <span class="k">averageUtilization:</span> 50 }</pre>
+  <p class="note">Utilization считается <span class="hl">от requests.cpu</span>: нет requests — HPA не работает.</p>
+</section>
+
+<section class="slide">
+  <h2>HPA в динамике</h2>
+  <div class="flow">
+    <div class="box">нагрузка ↑<br><small>CPU 150%</small></div><span class="arrow">→</span>
+    <div class="box green">scale up<br><small>1 → 2 → 4 пода, секунды</small></div><span class="arrow">→</span>
+    <div class="box">нагрузка ↓</div><span class="arrow">→</span>
+    <div class="box yellow">scale down<br><small>~5 минут паузы</small></div>
+  </div>
+  <ul>
+    <li>вниз — намеренно медленно: защита от дёрганья при пиле</li>
+    <li>после HPA владелец <code>spec.replicas</code> — не вы, а он</li>
+    <li>потолок — ресурсы кластера: maxReplicas × requests должны влезать</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Практика 3: обновления и HPA</h2>
+  <ul>
+    <li>12 — maxSurge/maxUnavailable руками, rollback</li>
+    <li>13 — HPA: нагружаем, смотрим, как растёт</li>
+    <li>14 — инцидент: приложение флапает в проде</li>
+    <li>15 — челлендж: продуктивный манифест с нуля</li>
+  </ul>
+  <p class="note">Теория в theory/03-updates.md и theory/04-hpa.md</p>
+</section>
+
+<section class="slide">
+  <h2>Инцидент: методика сверху вниз</h2>
+  <div class="flow">
+    <div class="box">Service<br><small>endpoints есть?</small></div><span class="arrow">→</span>
+    <div class="box">Pod<br><small>Ready? рестарты?</small></div><span class="arrow">→</span>
+    <div class="box">Events<br><small>describe pod</small></div><span class="arrow">→</span>
+    <div class="box">Logs<br><small>kubectl logs</small></div>
+  </div>
+  <ul>
+    <li>три типичных слоя: <span class="hl">планирование</span> (Pending), <span class="hl">readiness</span> (нет endpoints), <span class="hl">liveness</span> (рестарты)</li>
+    <li>не перезапускать поды вслепую — перезапуск не чинит манифест</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Типовые ошибки блока</h2>
+  <table>
+    <tr><th>Симптом</th><th>Причина</th></tr>
+    <tr><td>CrashLoopBackOff</td><td>liveness на неверный путь/порт</td></tr>
+    <tr><td>под Running, сервис мёртв</td><td>readiness не проходит — endpoints пусты</td></tr>
+    <tr><td>OOMKilled, exit 137</td><td>memory limit меньше потребления</td></tr>
+    <tr><td>Pending, Insufficient cpu</td><td>requests × replicas не влезают в узел</td></tr>
+    <tr><td>HPA: targets unknown</td><td>нет requests.cpu или metrics-server</td></tr>
+    <tr><td>простой при обновлении</td><td>maxUnavailable &gt; 0 или нет readiness</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <h2>Итоги</h2>
+  <ul>
+    <li>пробы: startup даёт достартовать, readiness пускает трафик, liveness лечит зависания</li>
+    <li>liveness — без зависимостей; readiness — можно с зависимостями</li>
+    <li>memory limit — убийство, cpu limit — душилка</li>
+    <li>QoS: BestEffort выселяют первым, Guaranteed — последним</li>
+    <li>обновление без простоя = readiness + maxUnavailable: 0</li>
+    <li>HPA без requests.cpu не работает</li>
+  </ul>
+  <p class="note">Дальше — блок 4: хранение данных (Volumes, PV/PVC, StatefulSet). Вопросы?</p>
+</section>
+
+<div id="counter"></div>
+<div id="hint">← → — навигация</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  let cur = 0;
+  const counter = document.getElementById('counter');
+  function show(i) {
+    cur = Math.max(0, Math.min(i, slides.length - 1));
+    slides.forEach((s, n) => s.classList.toggle('active', n === cur));
+    counter.textContent = (cur + 1) + ' / ' + slides.length;
+    location.hash = cur;
+  }
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) show(cur + 1);
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) show(cur - 1);
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  document.addEventListener('click', () => show(cur + 1));
+  show(parseInt(location.hash.slice(1)) || 0);
+</script>
+</body>
+</html>

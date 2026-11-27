@@ -1,0 +1,58 @@
+# ============================================================
+# Шаблон к заданию 5. Deployment v3 + liveness + readiness
+# ------------------------------------------------------------
+# Readiness отвечает на вопрос «готов ли под принимать трафик?».
+# Провал -> под убирается из endpoints Service (НЕ перезапускается).
+# В задании 6 раскомментируйте STARTUP_DELAY для медленного старта.
+# ============================================================
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: calc-app
+  namespace: demo
+
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: calc-app
+  template:
+    metadata:
+      labels:
+        app: calc-app
+    spec:
+      containers:
+        - name: calc-app
+          image: calc-app:v3
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5000
+          env:
+            - name: APP_VERSION
+              value: "1"
+            # Медленный старт для заданий 6–7:
+            # - name: STARTUP_DELAY
+            #   value: "10"
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: <ВПИШИТЕ путь>          # /ready
+              port: <ВПИШИТЕ порт>          # 5000
+            initialDelaySeconds: <ВПИШИТЕ>  # 2
+            periodSeconds: <ВПИШИТЕ>        # 5
+
+# ------------------------------------------------------------
+#   kubectl apply -f deployment-readiness.yaml -f service.yaml
+#   kubectl get endpoints calc-service -n demo
+# ------------------------------------------------------------
