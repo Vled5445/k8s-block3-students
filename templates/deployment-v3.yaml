@@ -10,7 +10,7 @@ kind: Deployment
 
 metadata:
   name: calc-app
-  namespace: <ВПИШИТЕ namespace>        # demo
+  namespace: demo        # demo
 
 spec:
   replicas: 1
@@ -24,10 +24,10 @@ spec:
     spec:
       containers:
         - name: calc-app
-          image: <ВПИШИТЕ образ>        # calc-app:v3
+          image: calc-app:v3        # calc-app:v3
           imagePullPolicy: Never        # локальный образ
           ports:
-            - containerPort: <ВПИШИТЕ порт>   # 5000
+            - containerPort: 5000   # 5000
           env:
             - name: APP_VERSION
               value: "1"

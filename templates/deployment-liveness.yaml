@@ -34,12 +34,12 @@ spec:
 
           livenessProbe:
             httpGet:
-              path: <ВПИШИТЕ путь>          # /health
-              port: <ВПИШИТЕ порт>          # 5000
+              path: /health          # /health
+              port: 5000          # 5000
             initialDelaySeconds: 3          # дать приложению стартануть
-            periodSeconds: <ВПИШИТЕ>        # как часто проверять: 5
-            timeoutSeconds: <ВПИШИТЕ>       # сколько ждать ответ: 2
-            failureThreshold: <ВПИШИТЕ>     # сколько неудач = провал: 3
+            periodSeconds: 5        # как часто проверять: 5
+            timeoutSeconds: 2       # сколько ждать ответ: 2
+            failureThreshold: 3     # сколько неудач = провал: 3
 
 # ------------------------------------------------------------
 #   kubectl apply -f deployment-liveness.yaml

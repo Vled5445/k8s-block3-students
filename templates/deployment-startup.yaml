@@ -38,10 +38,10 @@ spec:
           # Стартуем до 150 секунд: 30 попыток x 5 секунд
           startupProbe:
             httpGet:
-              path: <ВПИШИТЕ путь>          # /health
-              port: <ВПИШИТЕ порт>          # 5000
-            periodSeconds: <ВПИШИТЕ>        # 5
-            failureThreshold: <ВПИШИТЕ>     # 30
+              path: /health          # /health
+              port: 5000          # 5000
+            periodSeconds: 5        # 5
+            failureThreshold: 30     # 30
 
           # После успешного старта liveness сторожит уже быстро
           livenessProbe:

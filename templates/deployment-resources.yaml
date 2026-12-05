@@ -34,11 +34,11 @@ spec:
 
           resources:
             requests:
-              cpu: <ВПИШИТЕ>            # "100m" — десятая часть ядра
-              memory: <ВПИШИТЕ>         # "64Mi"
+              cpu: "100m"            # "100m" — десятая часть ядра
+              memory: "64Mi"         # "64Mi"
             limits:
-              cpu: <ВПИШИТЕ>            # "500m"
-              memory: <ВПИШИТЕ>         # "128Mi"
+              cpu: "500m"            # "500m"
+              memory: "128Mi"         # "128Mi"
 
           readinessProbe:
             httpGet:

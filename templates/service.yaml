@@ -10,15 +10,15 @@ kind: Service
 
 metadata:
   name: calc-service
-  namespace: <ВПИШИТЕ namespace>        # demo
+  namespace: demo        # demo
 
 spec:
   type: ClusterIP
   selector:
-    app: <ВПИШИТЕ метку подов>          # calc-app
+    app: calc-app          # calc-app
   ports:
     - port: 80
-      targetPort: <ВПИШИТЕ порт>        # 5000
+      targetPort: 5000        # 5000
 
 # ------------------------------------------------------------
 #   kubectl apply -f service.yaml
