@@ -820,15 +820,11 @@ spec:
 ### solution/incident/01-service.yaml
 
 ```
-# Инцидент, часть 1 из 2. Service (этот манифест исправен).
-
 apiVersion: v1
 kind: Service
-
 metadata:
   name: calc-service
   namespace: lab-vlad-3-incident
-
 spec:
   type: ClusterIP
   selector:
@@ -844,17 +840,11 @@ spec:
 ### solution/incident/02-deployment.yaml
 
 ```
-# Инцидент, часть 2 из 2. Deployment.
-# В этом файле ТРИ независимые поломки. Не читайте файл до того,
-# как продиагностируете симптомы через kubectl!
-
 apiVersion: apps/v1
 kind: Deployment
-
 metadata:
   name: calc-app
   namespace: lab-vlad-3-incident
-
 spec:
   replicas: 3
   selector:
@@ -874,7 +864,6 @@ spec:
           env:
             - name: APP_VERSION
               value: "1"
-
           resources:
             requests:
               cpu: "1500m"
@@ -882,13 +871,11 @@ spec:
             limits:
               cpu: "2"
               memory: "128Mi"
-
           readinessProbe:
             httpGet:
               path: /ready
               port: 8080
             periodSeconds: 5
-
           livenessProbe:
             httpGet:
               path: /healthz
@@ -904,17 +891,11 @@ spec:
 ### solution/incident-fixed.yaml
 
 ```
-# Инцидент, часть 2 из 2. Deployment.
-# В этом файле ТРИ независимые поломки. Не читайте файл до того,
-# как продиагностируете симптомы через kubectl!
-
 apiVersion: apps/v1
 kind: Deployment
-
 metadata:
   name: calc-app
   namespace: lab-vlad-3-incident
-
 spec:
   replicas: 3
   selector:
@@ -934,7 +915,6 @@ spec:
           env:
             - name: APP_VERSION
               value: "1"
-
           resources:
             requests:
               cpu: "100m"
@@ -942,13 +922,11 @@ spec:
             limits:
               cpu: "2"
               memory: "128Mi"
-
           readinessProbe:
             httpGet:
               path: /ready
               port: 5000
             periodSeconds: 5
-
           livenessProbe:
             httpGet:
               path: /health
