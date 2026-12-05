@@ -1,17 +1,8 @@
-# ============================================================
-# Шаблон к заданию 3. Deployment v3 + livenessProbe
-# ------------------------------------------------------------
-# Liveness отвечает на вопрос «жив ли процесс-приложение?».
-# Провал -> kubelet перезапускает контейнер.
-# ============================================================
-
 apiVersion: apps/v1
 kind: Deployment
-
 metadata:
   name: calc-app
   namespace: demo
-
 spec:
   replicas: 1
   selector:
@@ -31,18 +22,11 @@ spec:
           env:
             - name: APP_VERSION
               value: "1"
-
           livenessProbe:
             httpGet:
-              path: /health          # /health
-              port: 5000          # 5000
-            initialDelaySeconds: 3          # дать приложению стартануть
-            periodSeconds: 5        # как часто проверять: 5
-            timeoutSeconds: 2       # сколько ждать ответ: 2
-            failureThreshold: 3     # сколько неудач = провал: 3
-
-# ------------------------------------------------------------
-#   kubectl apply -f deployment-liveness.yaml
-#   curl http://localhost:5000/hang
-#   kubectl get pods -n demo -w
-# ------------------------------------------------------------
+              path: /health
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3

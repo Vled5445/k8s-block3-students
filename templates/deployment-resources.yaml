@@ -1,17 +1,8 @@
-# ============================================================
-# Шаблон к заданию 8. Deployment v3 + resources (requests/limits)
-# ------------------------------------------------------------
-# requests = бронь для планировщика, limits = потолок.
-# В задании 12 сюда добавляется strategy, в задании 13 — HPA.
-# ============================================================
-
 apiVersion: apps/v1
 kind: Deployment
-
 metadata:
   name: calc-app
   namespace: demo
-
 spec:
   replicas: 1
   selector:
@@ -31,21 +22,18 @@ spec:
           env:
             - name: APP_VERSION
               value: "3"
-
           resources:
             requests:
-              cpu: "100m"            # "100m" — десятая часть ядра
-              memory: "64Mi"         # "64Mi"
+              cpu: "100m"
+              memory: "64Mi"
             limits:
-              cpu: "500m"            # "500m"
-              memory: "128Mi"         # "128Mi"
-
+              cpu: "500m"
+              memory: "128Mi"
           readinessProbe:
             httpGet:
               path: /ready
               port: 5000
             periodSeconds: 5
-
           livenessProbe:
             httpGet:
               path: /health
@@ -53,9 +41,3 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 2
             failureThreshold: 3
-
-# ------------------------------------------------------------
-#   kubectl apply -f deployment-resources.yaml
-#   kubectl describe pod -l app=calc-app -n demo | grep "QoS Class"
-#   kubectl top pod -n demo
-# ------------------------------------------------------------

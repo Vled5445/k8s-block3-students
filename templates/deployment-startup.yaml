@@ -1,18 +1,8 @@
-# ============================================================
-# Шаблон к заданию 7. Deployment v3 + startupProbe
-# ------------------------------------------------------------
-# StartupProbe даёт медленному приложению время достартовать:
-# пока она не прошла, liveness и readiness не проверяются.
-# STARTUP_DELAY=60 — приложение стартует минуту.
-# ============================================================
-
 apiVersion: apps/v1
 kind: Deployment
-
 metadata:
   name: calc-app
   namespace: demo
-
 spec:
   replicas: 1
   selector:
@@ -34,16 +24,12 @@ spec:
               value: "1"
             - name: STARTUP_DELAY
               value: "60"
-
-          # Стартуем до 150 секунд: 30 попыток x 5 секунд
           startupProbe:
             httpGet:
-              path: /health          # /health
-              port: 5000          # 5000
-            periodSeconds: 5        # 5
-            failureThreshold: 30     # 30
-
-          # После успешного старта liveness сторожит уже быстро
+              path: /health
+              port: 5000
+            periodSeconds: 5
+            failureThreshold: 30
           livenessProbe:
             httpGet:
               path: /health
@@ -51,14 +37,8 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 2
             failureThreshold: 3
-
           readinessProbe:
             httpGet:
               path: /ready
               port: 5000
             periodSeconds: 5
-
-# ------------------------------------------------------------
-#   kubectl apply -f deployment-startup.yaml
-#   kubectl rollout status deployment/calc-app -n demo --timeout=3m
-# ------------------------------------------------------------

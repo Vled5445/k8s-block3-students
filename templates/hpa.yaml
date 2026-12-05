@@ -1,33 +1,19 @@
-# ============================================================
-# Шаблон к заданию 13. HorizontalPodAutoscaler
-# ------------------------------------------------------------
-# HPA сам меняет replicas по метрике. ВАЖНО: utilization по CPU
-# считается от requests.cpu — без requests HPA не работает.
-# ============================================================
-
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
-
 metadata:
   name: calc-app
   namespace: demo
-
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
-    kind: Deployment        # Deployment
-    name: calc-app        # calc-app
-  minReplicas: 1            # 1
-  maxReplicas: 5            # 5
+    kind: Deployment
+    name: calc-app
+  minReplicas: 1
+  maxReplicas: 5
   metrics:
     - type: Resource
       resource:
         name: cpu
         target:
           type: Utilization
-          averageUtilization: 50   # 50 (% от requests.cpu)
-
-# ------------------------------------------------------------
-#   kubectl apply -f hpa.yaml
-#   kubectl get hpa -n demo -w
-# ------------------------------------------------------------
+          averageUtilization: 50
