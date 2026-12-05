@@ -1,16 +1,8 @@
-# ============================================================
-# Шаблон к заданию 11. Под с QoS-классом Guaranteed
-# ------------------------------------------------------------
-# Guaranteed: requests == limits по ВСЕМ ресурсам.
-# ============================================================
-
 apiVersion: v1
 kind: Pod
-
 metadata:
   name: qos-guaranteed
   namespace: demo
-
 spec:
   containers:
     - name: calc-app
@@ -20,8 +12,8 @@ spec:
         - containerPort: 5000
       resources:
         requests:
-          cpu: "100m"        # "100m"
-          memory: "64Mi"     # "64Mi"
+          cpu: "100m"
+          memory: "64Mi"
         limits:
-          cpu: "100m"        # ровно столько же: "100m"
-          memory: "64Mi"     # ровно столько же: "64Mi"
+          cpu: "100m"
+          memory: "64Mi"
