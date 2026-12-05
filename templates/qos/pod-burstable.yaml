@@ -20,8 +20,8 @@ spec:
         - containerPort: 5000
       resources:
         requests:
-          cpu: <ВПИШИТЕ>        # "100m"
-          memory: <ВПИШИТЕ>     # "64Mi"
+          cpu: "100m"        # "100m"
+          memory: "64Mi"     # "64Mi"
         limits:
-          cpu: <ВПИШИТЕ>        # больше requests: "500m"
-          memory: <ВПИШИТЕ>     # больше requests: "128Mi"
+          cpu: "500m"        # больше requests: "500m"
+          memory: "128Mi"     # больше requests: "128Mi"
