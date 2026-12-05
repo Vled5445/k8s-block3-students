@@ -1,14 +1,8 @@
-# Инцидент, часть 2 из 2. Deployment.
-# В этом файле ТРИ независимые поломки. Не читайте файл до того,
-# как продиагностируете симптомы через kubectl!
-
 apiVersion: apps/v1
 kind: Deployment
-
 metadata:
   name: calc-app
   namespace: demo
-
 spec:
   replicas: 3
   selector:
@@ -28,7 +22,6 @@ spec:
           env:
             - name: APP_VERSION
               value: "1"
-
           resources:
             requests:
               cpu: "1500m"
@@ -36,13 +29,11 @@ spec:
             limits:
               cpu: "2"
               memory: "128Mi"
-
           readinessProbe:
             httpGet:
               path: /ready
               port: 8080
             periodSeconds: 5
-
           livenessProbe:
             httpGet:
               path: /healthz
