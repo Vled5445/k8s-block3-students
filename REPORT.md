@@ -18,17 +18,19 @@
 
 ## 8–11. Ресурсы
 
-В Deployment заданы requests CPU 100m / memory 64Mi и limits CPU 500m / memory 256Mi; это QoS Burstable. Requests учитываются при планировании и являются базой для CPU utilization HPA; limits ограничивают потребление. При memory limit 64Mi запрос выделения 100MiB завершил контейнер с `OOMKilled`, код 137 ([вывод](#file-9)): память ограничивает механизм cgroups/ядро. Лимит выбирают по измерениям использования и пикам с запасом.
+На узле доступно 8 CPU. Pod с запросом 10 CPU остался Pending: планировщик сообщил `Insufficient cpu` ([события](#file-10), [ресурсы узла](#file-9)). Requests учитываются при размещении, limits ограничивают потребление. Фактическое использование может быть ниже requests, потому что приложение не обязано постоянно потреблять весь запрошенный объём.
 
-При CPU 500m запрос занял 5,1 с и выполнил 28 854 885 итераций; при 100m — 5,5 с и 4 128 324 итерации ([вывод](#file-10)). Важно: `/cpu?sec=5` работает по **настенным часам**, поэтому утверждение задания, что он обязательно будет выполняться намного дольше, неверно. Он выполняет меньше итераций за то же время. Для сравнения времени фиксированного объёма работы нужен другой тест. CPU ограничивается планировщиком, а не OOM-убийством; метрики throttling и задержек помогают отличить лимит от проблемы кода. Применимость CPU limits зависит от сервиса и требований к изоляции.
+В Deployment заданы requests CPU 100m / memory 64Mi и limits CPU 500m / memory 256Mi; это QoS Burstable. Requests учитываются при планировании и являются базой для CPU utilization HPA; limits ограничивают потребление. При memory limit 64Mi запрос выделения 100MiB завершил контейнер с `OOMKilled`, код 137 ([вывод](#file-11)): память ограничивает механизм cgroups/ядро. Лимит выбирают по измерениям использования и пикам с запасом.
 
-Проверенные классы: BestEffort, Burstable и Guaranteed ([вывод](#file-11)). При давлении на ресурсы приоритет выселения зависит не только от QoS, но также от превышения requests, приоритета Pod и потребления; упрощённо первыми уязвимы BestEffort.
+При CPU 500m запрос занял 5,1 с и выполнил 28 854 885 итераций; при 100m — 5,5 с и 4 128 324 итерации ([вывод](#file-12)). Важно: `/cpu?sec=5` работает по **настенным часам**, поэтому утверждение задания, что он обязательно будет выполняться намного дольше, неверно. Он выполняет меньше итераций за то же время. Для сравнения времени фиксированного объёма работы нужен другой тест. CPU ограничивается планировщиком, а не OOM-убийством; метрики throttling и задержек помогают отличить лимит от проблемы кода. Применимость CPU limits зависит от сервиса и требований к изоляции.
+
+Проверенные классы: BestEffort, Burstable и Guaranteed ([вывод](#file-13)). При давлении на ресурсы приоритет выселения зависит не только от QoS, но также от превышения requests, приоритета Pod и потребления; упрощённо первыми уязвимы BestEffort.
 
 ## 12–13. Rolling update, rollback и HPA
 
-При смене `APP_VERSION` с 3 на 4 и `rollout undo` вернулась версия 3 ([история](#file-14), [ответ](#file-13)). Без readiness `maxUnavailable: 0` не гарантирует, что приложение готово принимать запросы. Recreate применим, например, когда две версии не могут одновременно работать с общей схемой или ресурсом, но допускает простой. Повторный `undo` использует предыдущую ревизию; стратегия Recreate и два последовательных отката также проверены: после откатов приложение вернулось к версии 6 ([состояние и история](#file-12)).
+При смене `APP_VERSION` с 3 на 4 и `rollout undo` вернулась версия 3 ([история](#file-16), [ответ](#file-15)). Без readiness `maxUnavailable: 0` не гарантирует, что приложение готово принимать запросы. Recreate применим, например, когда две версии не могут одновременно работать с общей схемой или ресурсом, но допускает простой. Повторный `undo` использует предыдущую ревизию; стратегия Recreate и два последовательных отката также проверены: после откатов приложение вернулось к версии 6 ([состояние и история](#file-14)).
 
-При нагрузке HPA показал 239% от requests при цели 50% и увеличил число реплик до четырёх ([вывод](#file-15)). CPU utilization рассчитывается относительно requests; без него метрика неприменима. Замедленный scale-down уменьшает колебания числа реплик. Когда HPA активен, контроллер корректирует число реплик и может перезаписать ручной `scale`.
+При нагрузке HPA показал 239% от requests при цели 50% и увеличил число реплик до четырёх ([вывод](#file-17)). CPU utilization рассчитывается относительно requests; без него метрика неприменима. Замедленный scale-down уменьшает колебания числа реплик. Когда HPA активен, контроллер корректирует число реплик и может перезаписать ручной `scale`.
 
 ## 14–15. Инцидент и итоговый стенд
 
@@ -38,14 +40,14 @@
 | перезапуски, liveness возвращает 404 | путь `/healthz`, которого нет | `/health` |
 | чрезмерный requests CPU 1500m на реплику | плохо помещается в ограниченный кластер | 100m для учебного стенда |
 
-Проверялись Service/endpoints → Pod и условия планирования → события и пробы → логи. На этой машине Pod с 1500m всё же был запланирован, поэтому фактическую ошибку `Insufficient cpu` не наблюдал; оба сбоя проб подтверждены событиями ([до](#file-16), [после](#file-17)). После исправления в течение двух минут выполнялись запросы к приложению: все 59 ответов имели код 200 ([вывод](#file-19)).
+Проверялись Service/endpoints → Pod и условия планирования → события и пробы → логи. На этой машине Pod с 1500m всё же был запланирован, поэтому фактическую ошибку `Insufficient cpu` не наблюдал; оба сбоя проб подтверждены событиями ([до](#file-18), [после](#file-19)). После исправления в течение двух минут выполнялись запросы к приложению: все 59 ответов имели код 200 ([вывод](#file-21)).
 
-Финальный стенд создан с двумя репликами, startup/liveness/readiness, requests 100m/64Mi, limits 500m/128Mi, Service и HPA 2–4 при цели 50% ([манифест](#file-25), [статус](#file-22), [HPA](#file-20), [перезапуск](#file-21)).
+Финальный стенд создан с двумя репликами, startup/liveness/readiness, requests 100m/64Mi, limits 500m/128Mi, Service и HPA 2–4 при цели 50% ([манифест](#file-27), [статус](#file-24), [HPA](#file-22), [перезапуск](#file-23)).
 
 
 ---
 
-## Манифесты и результаты проверок
+## Приложение: манифесты и выводы команд
 
 <a id="file-0"></a>
 
@@ -294,13 +296,76 @@ startup-good   1/1     Running   0          33s   10.244.0.59   minikube   <none
 
 <a id="file-9"></a>
 
+### evidence/08-allocated.txt
+
+```
+Allocated resources:
+  (Total limits may be over 100 percent, i.e., overcommitted.)
+  Resource           Requests      Limits
+  --------           --------      ------
+  cpu                2150m (26%)   10 (125%)
+  memory             1278Mi (21%)  2204Mi (37%)
+  ephemeral-storage  0 (0%)        0 (0%)
+  hugepages-1Gi      0 (0%)        0 (0%)
+
+```
+
+<a id="file-10"></a>
+
+### evidence/08-insufficient-cpu.txt
+
+```
+Name:             requests-test-vlad
+Namespace:        lab-vlad-3
+Priority:         0
+Service Account:  default
+Node:             <none>
+Labels:           run=requests-test-vlad
+Annotations:      <none>
+Status:           Pending
+IP:               
+IPs:              <none>
+Containers:
+  calc:
+    Image:      calc-app:v3
+    Port:       <none>
+    Host Port:  <none>
+    Requests:
+      cpu:        10
+      memory:     64Mi
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-477cz (ro)
+Conditions:
+  Type           Status
+  PodScheduled   False 
+Volumes:
+  kube-api-access-477cz:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  57s   default-scheduler  0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+
+```
+
+<a id="file-11"></a>
+
 ### evidence/09-oom.txt
 
 ```
 {"terminated":{"containerID":"containerd://0d3efcd500070ee497efdacf20e1d3a99280c22752d37be34e3d7d7af7a74378","exitCode":137,"finishedAt":"2026-12-02T19:28:21Z","reason":"OOMKilled","startedAt":"2026-12-02T19:28:09Z"}}
 ```
 
-<a id="file-10"></a>
+<a id="file-12"></a>
 
 ### evidence/10-cpu.txt
 
@@ -316,7 +381,7 @@ elapsed 5.5
 
 ```
 
-<a id="file-11"></a>
+<a id="file-13"></a>
 
 ### evidence/11-qos.txt
 
@@ -330,7 +395,7 @@ qos-guaranteed              Guaranteed
 
 ```
 
-<a id="file-12"></a>
+<a id="file-14"></a>
 
 ### evidence/12-recreate-history.txt
 
@@ -436,7 +501,7 @@ status:
 
 ```
 
-<a id="file-13"></a>
+<a id="file-15"></a>
 
 ### evidence/12-rollback.txt
 
@@ -446,7 +511,7 @@ status:
 
 ```
 
-<a id="file-14"></a>
+<a id="file-16"></a>
 
 ### evidence/12-rollout-history.txt
 
@@ -460,7 +525,7 @@ REVISION  CHANGE-CAUSE
 
 ```
 
-<a id="file-15"></a>
+<a id="file-17"></a>
 
 ### evidence/13-hpa.txt
 
@@ -470,7 +535,7 @@ calc-hpa   Deployment/calc-app   cpu: 239%/50%   1         5         4          
 
 ```
 
-<a id="file-16"></a>
+<a id="file-18"></a>
 
 ### evidence/14-events-before.txt
 
@@ -484,7 +549,7 @@ calc-hpa   Deployment/calc-app   cpu: 239%/50%   1         5         4          
 
 ```
 
-<a id="file-17"></a>
+<a id="file-19"></a>
 
 ### evidence/14-incident-after.txt
 
@@ -502,7 +567,7 @@ endpoints/calc-service   10.244.0.56:5000,10.244.0.57:5000,10.244.0.58:5000   33
 
 ```
 
-<a id="file-18"></a>
+<a id="file-20"></a>
 
 ### evidence/14-incident-before.txt
 
@@ -514,7 +579,7 @@ calc-app-8994d5759-tcst7   0/1     Pending   0          0s    <none>   minikube 
 
 ```
 
-<a id="file-19"></a>
+<a id="file-21"></a>
 
 ### evidence/14-stability.txt
 
@@ -581,7 +646,7 @@ calc-app-8994d5759-tcst7   0/1     Pending   0          0s    <none>   minikube 
 
 ```
 
-<a id="file-20"></a>
+<a id="file-22"></a>
 
 ### evidence/15-final-hpa.txt
 
@@ -591,7 +656,7 @@ calc-hpa   Deployment/calc-app   cpu: 28%/50%   2         4         2          2
 
 ```
 
-<a id="file-21"></a>
+<a id="file-23"></a>
 
 ### evidence/15-final-restart.txt
 
@@ -601,7 +666,7 @@ calc-app-5f76ff8747-ccrcg   1/1     Running   1 (2s ago)   64s   10.244.0.77   m
 
 ```
 
-<a id="file-22"></a>
+<a id="file-24"></a>
 
 ### evidence/15-final.txt
 
@@ -615,7 +680,7 @@ horizontalpodautoscaler.autoscaling/calc-hpa   Deployment/calc-app   cpu: <unkno
 
 ```
 
-<a id="file-23"></a>
+<a id="file-25"></a>
 
 ### solution/cpu-test.yaml
 
@@ -642,7 +707,7 @@ spec:
 
 ```
 
-<a id="file-24"></a>
+<a id="file-26"></a>
 
 ### solution/deployment.yaml
 
@@ -677,7 +742,7 @@ spec:
 
 ```
 
-<a id="file-25"></a>
+<a id="file-27"></a>
 
 ### solution/final.yaml
 
@@ -730,7 +795,7 @@ spec:
 
 ```
 
-<a id="file-26"></a>
+<a id="file-28"></a>
 
 ### solution/hpa.yaml
 
@@ -750,7 +815,7 @@ spec:
 
 ```
 
-<a id="file-27"></a>
+<a id="file-29"></a>
 
 ### solution/incident/01-service.yaml
 
@@ -774,7 +839,7 @@ spec:
 
 ```
 
-<a id="file-28"></a>
+<a id="file-30"></a>
 
 ### solution/incident/02-deployment.yaml
 
@@ -834,7 +899,7 @@ spec:
 
 ```
 
-<a id="file-29"></a>
+<a id="file-31"></a>
 
 ### solution/incident-fixed.yaml
 
@@ -894,7 +959,7 @@ spec:
 
 ```
 
-<a id="file-30"></a>
+<a id="file-32"></a>
 
 ### solution/liveness-trap.yaml
 
@@ -914,7 +979,7 @@ spec:
 
 ```
 
-<a id="file-31"></a>
+<a id="file-33"></a>
 
 ### solution/no-probes.yaml
 
@@ -930,7 +995,7 @@ spec:
 
 ```
 
-<a id="file-32"></a>
+<a id="file-34"></a>
 
 ### solution/oom.yaml
 
@@ -949,7 +1014,7 @@ spec:
 
 ```
 
-<a id="file-33"></a>
+<a id="file-35"></a>
 
 ### solution/qos.yaml
 
@@ -986,7 +1051,7 @@ spec:
 
 ```
 
-<a id="file-34"></a>
+<a id="file-36"></a>
 
 ### solution/rollout-service.yaml
 
@@ -1000,7 +1065,7 @@ spec:
 
 ```
 
-<a id="file-35"></a>
+<a id="file-37"></a>
 
 ### solution/rollout.yaml
 
@@ -1035,7 +1100,7 @@ spec:
 
 ```
 
-<a id="file-36"></a>
+<a id="file-38"></a>
 
 ### solution/service.yaml
 
@@ -1049,7 +1114,7 @@ spec:
 
 ```
 
-<a id="file-37"></a>
+<a id="file-39"></a>
 
 ### solution/startup.yaml
 
